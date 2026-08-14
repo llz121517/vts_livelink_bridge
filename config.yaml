@@ -1,0 +1,47 @@
+# VTS × Live Link Face 桥接器配置
+# 改完直接生效（重启 bridge.py 即可）。
+
+# ---- Live Link Face 数据源 ----
+livelink:
+  udp_port: 11111        # Live Link Face 默认 UDP 端口
+  bind: 0.0.0.0          # 监听所有网卡；只想本机回放可改 127.0.0.1
+  timeout_s: 1.0         # 超过该秒数无新帧 → 判定"丢脸"，发 found:false
+
+# ---- VTube Studio 目标 ----
+vts:
+  host: 127.0.0.1        # VTS 与 bridge 同机
+  port: 25565            # VTS iOS/Android 网络跟踪服务器默认端口
+
+# ---- 发送频率 ----
+fps: 30                  # 30~60；VTS 端按这个显示更新率
+
+# ---- 头部角度（弧度→度，符号/夹取可调）----
+# ARKit headYaw/Pitch/Roll 是弧度。VTS FaceAngleX/Y/Z 范围 ±30。
+# 若模型转头方向反了，改对应 sign；若轴错位（抬头变歪头），交换 source。
+head:
+  angle_x: {source: headYaw,   sign: 1, scale: 1, clamp: [-30, 30]}
+  angle_y: {source: headPitch, sign: 1, scale: 1, clamp: [-30, 30]}
+  angle_z: {source: headRoll,  sign: 1, scale: 1, clamp: [-30, 30]}
+
+# ---- 表情参数映射 ----
+# expr 里可用 blendshape 名 + 白名单函数：
+#   max/min/abs/sum/avg/sqrt/round/degrees/radians/clamp01/clamp(v,lo,hi)
+# 参考值：eyeBlink*, jawOpen, mouthSmile*, mouthFunnel, mouthPucker,
+#         browInnerUp, browDown*, cheekPuff, tongueOut, eyeLook*, jawLeft/Right
+params:
+  MouthOpen:     {expr: "jawOpen", enabled: true, clamp: [0, 1]}
+  MouthSmile:    {expr: "max(mouthSmileLeft, mouthSmileRight)", enabled: true, clamp: [0, 1]}
+  Brows:         {expr: "clamp01(0.5 + browInnerUp - (browDownLeft + browDownRight) / 2)", enabled: true}
+  TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
+  EyeOpenLeft:   {expr: "clamp01(1 - eyeBlinkLeft)", enabled: true}
+  EyeOpenRight:  {expr: "clamp01(1 - eyeBlinkRight)", enabled: true}
+  EyeLeftX:      {expr: "eyeLookInLeft - eyeLookOutLeft", enabled: true, clamp: [-1, 1]}
+  EyeLeftY:      {expr: "eyeLookDownLeft - eyeLookUpLeft", enabled: true, clamp: [-1, 1]}
+  EyeRightX:     {expr: "eyeLookInRight - eyeLookOutRight", enabled: true, clamp: [-1, 1]}
+  EyeRightY:     {expr: "eyeLookDownRight - eyeLookUpRight", enabled: true, clamp: [-1, 1]}
+  CheekPuff:     {expr: "cheekPuff", enabled: true, clamp: [0, 1]}
+  MouthX:        {expr: "jawLeft - jawRight", enabled: true, clamp: [-1, 1]}
+  # 以下默认关闭，按模型需要开启：
+  FaceAngry:     {expr: "(browDownLeft + browDownRight) / 2", enabled: false, clamp: [0, 1]}
+  BrowLeftY:     {expr: "clamp01(browInnerUp - browDownLeft + 0.5)", enabled: false}
+  BrowRightY:    {expr: "clamp01(browInnerUp - browDownRight + 0.5)", enabled: false}
