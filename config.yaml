@@ -47,11 +47,12 @@ params:
   EyeLeftY:      {expr: "eyeLookDownLeft - eyeLookUpLeft", enabled: true, clamp: [-1, 1]}
   EyeRightX:     {expr: "eyeLookInRight - eyeLookOutRight", enabled: true, clamp: [-1, 1]}
   EyeRightY:     {expr: "eyeLookDownRight - eyeLookUpRight", enabled: true, clamp: [-1, 1]}
-  # 鼓脸：官方 app 不驱动它（抓包显示鼓脸时全是中性值），所以要靠模型自己。
-  # 这里启用 CheekPuff(p=17) 把 ARKit cheekPuff 发出去；
-  # 关键：在 VTS 给当前模型加映射 Input=CheekPuff → 模型的腮帮参数，
-  #   模型没有腮帮参数就鼓不了（模型限制，参数发过去也没处用）。
-  CheekPuff:     {expr: "cheekPuff", enabled: true, threshold: 0.1, clamp: [0, 1]}
+  # 鼓脸：官方 app 发 CheekPuff(p=17)=1.0（满值）。但 Live Link Face 的 cheekPuff
+  # 实测只有 0.38~0.47，模型绑定按满值设计，0.4 不够触发。所以放大：
+  #   (cheekPuff - 0.12) / 0.33  → 死区 0.12 以下归零，raw 到 0.45 时 = 1.0。
+  # 数值可调：鼓脸没反应把 0.33 调小；安静时误鼓把 0.12 调大。
+  # 前提：VTS 里模型需绑定 Input=CheekPuff（你模型用官方 app 能鼓，说明已绑定）。
+  CheekPuff:     {expr: "clamp01((cheekPuff - 0.12) / 0.2)", enabled: true, clamp: [0, 1]}
   # 嘴往一边提/撇（MouthX）：官方 app 嘴往左撇时发 MouthX=-1.0。
   # ARKit 源用 mouthLeft/Right（整体侧移）+ mouthSmileL/R（单侧嘴角上提）。
   # 符号按官方：嘴往主体左边 → MouthX 负。若模型方向反了，把 mouthRight/mouthLeft 对调。

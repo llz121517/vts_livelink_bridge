@@ -97,27 +97,60 @@ def write_msg(sock: socket.socket, payload: bytes) -> None:
     sock.sendall(struct.pack(">i", len(payload)) + payload)
 
 
-def _pname(p: int) -> str:
+def _pname(p) -> str:
+    # p 可能是 int 或字符串枚举名（兼容两种情况）
+    if isinstance(p, str):
+        try:
+            return PARAM_NAMES[int(p)]
+        except (ValueError, IndexError):
+            return p  # 名字字符串
     try:
         return PARAM_NAMES[p]
-    except IndexError:
+    except (TypeError, IndexError):
         return f"?{p}"
 
 
-def _fmt_data(data) -> str:
-    """把 Data 列表格式化成 名称:值，只显示非零的面部参数。"""
-    if not data:
-        return "(空)"
-    face_ids = set(range(1, 28)) | {54, 55, 56, 57, 58, 59}  # 位置/角度/表情/语音口型
-    parts = []
-    for d in data:
+def _pid(p) -> int:
+    if isinstance(p, str):
         try:
-            p, v = int(d.get("p", -1)), float(d.get("v", 0.0))
+            return int(p)
+        except ValueError:
+            # 枚举名字 → 数值（遍历 PARAM_NAMES）
+            for i, n in enumerate(PARAM_NAMES):
+                if n == p:
+                    return i
+            return -1
+    try:
+        return int(p)
+    except (TypeError, ValueError):
+        return -1
+
+
+def _fmt_data(data) -> tuple[str, int, bool]:
+    """格式化 Data。返回 (显示字符串, 参数总数, 是否含 CheekPuff)。
+
+    始终显示 CheekPuff(p=17)，即使值为 0，用于判断官方 app 是否发送。
+    """
+    if not data:
+        return "(空)", 0, False
+    face_ids = set(range(1, 28)) | {54, 55, 56, 57, 58, 59}  # 位置/角度/表情/语音口型
+    always_show = {17}  # CheekPuff 永远显示
+    parts = []
+    has_puff = False
+    for d in data:
+        pid = _pid(d.get("p", -1))
+        if pid == 17:
+            has_puff = True
+        try:
+            v = float(d.get("v", 0.0))
         except (TypeError, ValueError):
-            continue
-        if p in face_ids and abs(v) > 0.004:
-            parts.append(f"{_pname(p)}={v:.3f}")
-    return "  ".join(parts) if parts else "(全部为0)"
+            v = 0.0
+        if pid in face_ids and (abs(v) > 0.004 or pid in always_show):
+            parts.append(f"{_pname(d.get('p'))}={v:.3f}")
+    txt = "  ".join(parts) if parts else "(全部为0)"
+    if not has_puff:
+        txt += "  [无CheekPuff]"
+    return txt, len(data), has_puff
 
 
 def _log_dir(direction: str, payload: bytes, save_file, verbose: bool) -> None:
@@ -132,8 +165,9 @@ def _log_dir(direction: str, payload: bytes, save_file, verbose: bool) -> None:
     cmd = msg.get("Command", 0)
     t = msg.get("Time", 0)
     ts = datetime.now().strftime("%H:%M:%S.") + f"{datetime.now().microsecond // 1000:03d}"
+    txt, count, has_puff = _fmt_data(msg.get("Data"))
     line = (f"[{ts}] {direction} found={found} Type={mtype} Command={cmd} "
-            f"ΔT={time.time()*1000 - t:.0f}ms | {_fmt_data(msg.get('Data'))}")
+            f"ΔT={time.time()*1000 - t:.0f}ms | {txt}  [共{count}参数]")
     print(line, flush=True)
     if save_file:
         save_file.write(f"{ts} {direction} " + json.dumps(msg, ensure_ascii=False) + "\n")

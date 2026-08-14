@@ -172,13 +172,16 @@ def main() -> int:
                 last_debug_print = t0
                 log.info(
                     "DBG yaw=%+.3f pitch=%+.3f roll=%+.3f | "
-                    "blinkL=%.2f blinkR=%.2f | smL=%.2f smR=%.2f | "
-                    "jawOpen=%.2f | angleX=%+.1f eyeOL=%.2f eyeOR=%.2f",
+                    "blinkL=%.2f blinkR=%.2f | smL=%.2f smR=%.2f | jawOpen=%.2f | "
+                    "cheekPuff=%.2f pucker=%.2f funnel=%.2f mouthL=%.2f mouthR=%.2f | "
+                    "angleX=%+.1f eyeOL=%.2f eyeOR=%.2f cheekOut=%.2f",
                     frame.get("headYaw", 0.0), frame.get("headPitch", 0.0), frame.get("headRoll", 0.0),
                     frame.get("eyeBlinkLeft", 0.0), frame.get("eyeBlinkRight", 0.0),
                     frame.get("mouthSmileLeft", 0.0), frame.get("mouthSmileRight", 0.0),
                     frame.get("jawOpen", 0.0),
-                    data.get(4, 0.0), data.get(11, 0.0), data.get(12, 0.0),
+                    frame.get("cheekPuff", 0.0), frame.get("mouthPucker", 0.0), frame.get("mouthFunnel", 0.0),
+                    frame.get("mouthLeft", 0.0), frame.get("mouthRight", 0.0),
+                    data.get(4, 0.0), data.get(11, 0.0), data.get(12, 0.0), data.get(17, 0.0),
                 )
 
             # 按目标 fps 节拍
