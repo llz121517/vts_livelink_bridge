@@ -47,10 +47,26 @@ pip install -r requirements.txt
 | `vts.host/port` | VTS 跟踪服务器（默认 127.0.0.1:25565） |
 | `fps` | 发送频率（30~60） |
 | `head.angle_x/y/z` | 头部角度：`source`（headYaw/Pitch/Roll）、`sign`（符号）、`clamp` |
-| `params.<名>` | 表情参数表达式：`expr`、`enabled`、`clamp` |
+| `params.<名>` | 表情参数表达式：`expr`、`enabled`、`clamp`、`threshold` |
+| `blink_smoothing` | 眨眼平滑（强制完整眨眼）参数，见下 |
 
 表达式里可用全部 blendshape 名 + 白名单函数：
 `max/min/abs/sum/avg/sqrt/round/degrees/radians/clamp01/clamp(v,lo,hi)`。
+
+### 后处理（两个可配置特性）
+
+1. **参数级 `threshold`（噪声死区）**——每个参数都可加，例如：
+   ```yaml
+   MouthOpen: {expr: "jawOpen", threshold: 0.15, clamp: [0, 1]}
+   ```
+   低于 `threshold` 的输入归零，并按增益补偿重映射（`(v-th)/(1-th)`），
+   避免厚嘴唇/口型松弛导致"嘴一直张着"的误判。数值可调到实际闭嘴时的 jawOpen 底噪。
+
+2. **`blink_smoothing`（强制完整眨眼）**——作用在原始 eyeBlink 上（0=睁 1=闭）：
+   - 闭合度 ≥ `trigger` → 强制触发一次完整眨眼（先全闭）
+   - 眼睛确实还闭着 → 保持全闭；raw 已睁开 → 按 `open_time` 平滑睁开
+   - 解决 30fps 捕不到完整眨眼时眼睛"跳变"的问题，逻辑类似官方 app
+   - 因为是作用在 raw 值上，不影响你在 `params` 里已经调好的左右眼对调
 
 ## 校准（轴方向/符号）
 

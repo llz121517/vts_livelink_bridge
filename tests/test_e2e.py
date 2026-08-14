@@ -102,6 +102,8 @@ def main() -> int:
     cfg["vts"]["host"] = "127.0.0.1"
     cfg["vts"]["port"] = _free_port()
     udp_port = _free_port()
+    # e2e 只喂一帧，禁用有状态的眨眼平滑，聚焦协议链路
+    cfg["blink_smoothing"]["enabled"] = False
 
     mock = MockVTSServer(cfg["vts"]["port"])
     parser = LiveLinkFaceParser(udp_port=udp_port, bind_ip="127.0.0.1")
@@ -141,11 +143,11 @@ def main() -> int:
     # 固定 p=1..6 都在
     for p in (1, 2, 3, 4, 5, 6):
         assert p in by_p, f"缺 p={p}"
-    # 数值
-    assert _close(by_p[8], 0.8), "MouthOpen≈jawOpen"
-    assert _close(by_p[11], 1.0), "EyeOpenLeft=1-blink"
-    assert _close(by_p[12], 0.0), "EyeOpenRight=1-blink"
-    assert _close(by_p[4], 0.2 * 180 / 3.14159265), "FaceAngleX≈degrees(headYaw)"
+    # 数值（注意 config 的 MouthOpen 有 threshold=0.15；眨眼左右已按用户配置对调）
+    assert _close(by_p[8], (0.8 - 0.15) / 0.85), "MouthOpen≈jawOpen 过 threshold"
+    assert _close(by_p[11], 0.0), "EyeOpenLeft=1-eyeBlinkRight(镜像对调)"
+    assert _close(by_p[12], 1.0), "EyeOpenRight=1-eyeBlinkLeft"
+    assert _close(by_p[4], -0.2 * 180 / 3.14159265), "FaceAngleX≈-degrees(headYaw)(sign=-1)"
     assert _close(by_p[5], -0.1 * 180 / 3.14159265), "FaceAngleY≈degrees(headPitch)"
 
     m2 = msgs[1]

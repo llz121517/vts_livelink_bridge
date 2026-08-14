@@ -29,7 +29,9 @@ head:
 # 参考值：eyeBlink*, jawOpen, mouthSmile*, mouthFunnel, mouthPucker,
 #         browInnerUp, browDown*, cheekPuff, tongueOut, eyeLook*, jawLeft/Right
 params:
-  MouthOpen:     {expr: "jawOpen", enabled: true, clamp: [0, 1]}
+  # threshold = 噪声死区：低于该值的输入归零并按增益补偿重映射（防厚嘴唇/口型松弛误判张嘴）。
+  # 例如 jawOpen 平时有 0.1~0.2 的底噪 → threshold 设 0.15，大于才真正张嘴。
+  MouthOpen:     {expr: "jawOpen", enabled: true, threshold: 0.13, clamp: [0, 1]}
   MouthSmile:    {expr: "max(mouthSmileLeft, mouthSmileRight)", enabled: true, clamp: [0, 1]}
   Brows:         {expr: "clamp01(0.5 + browInnerUp - (browDownLeft + browDownRight) / 2)", enabled: true}
   TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
@@ -45,3 +47,15 @@ params:
   FaceAngry:     {expr: "(browDownLeft + browDownRight) / 2", enabled: false, clamp: [0, 1]}
   BrowLeftY:     {expr: "clamp01(browInnerUp - browDownLeft + 0.5)", enabled: false}
   BrowRightY:    {expr: "clamp01(browInnerUp - browDownRight + 0.5)", enabled: false}
+
+# ---- 眨眼平滑（30fps 捕不到完整眨眼时强制补全，逻辑类似官方 app）----
+# 作用在原始 eyeBlink 上（0=睁 1=闭）：
+#   raw 闭合度 ≥ trigger → 触发一次完整眨眼（强制闭到 1）
+#   眼睛确实还闭着 → 保持全闭；raw 已睁开 → 按 open_time 平滑睁开
+# 对每个参数也可单独加 threshold（见 MouthOpen）。
+blink_smoothing:
+  enabled: true
+  close_time: 0.05        # 秒，闭眼到位时长（一般很快）
+  open_time: 0.35         # 秒，睁眼平滑时长（这个决定"完整眨眼"的观感）
+  trigger: 0.3           # raw 闭合度超过此值触发强制眨眼
+  release: 0.2            # raw 低于此值视为眼睛已睁开

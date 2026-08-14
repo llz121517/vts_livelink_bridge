@@ -64,6 +64,8 @@ def _diag(cfg: dict) -> None:
 
 def _check(cfg: dict) -> None:
     """自检：合成一帧标准 blendshape，跑一遍映射打印结果。"""
+    # 自检只看原始映射，关掉有状态的眨眼平滑
+    cfg.setdefault("blink_smoothing", {})["enabled"] = False
     mapper = Mapper(cfg)
     sample = {
         "jawOpen": 0.8, "mouthSmileLeft": 0.3, "mouthSmileRight": 0.5,
