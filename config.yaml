@@ -31,8 +31,14 @@ head:
 params:
   # threshold = 噪声死区：低于该值的输入归零并按增益补偿重映射（防厚嘴唇/口型松弛误判张嘴）。
   # 例如 jawOpen 平时有 0.1~0.2 的底噪 → threshold 设 0.15，大于才真正张嘴。
-  MouthOpen:     {expr: "jawOpen", enabled: true, threshold: 0.13, clamp: [0, 1]}
-  MouthSmile:    {expr: "max(mouthSmileLeft, mouthSmileRight)", enabled: true, clamp: [0, 1]}
+  # MouthOpen：官方 app 鼓腮帮子时 = MouthOpen 中性0.047→鼓脸0.136（+cheekPuff 贡献）。
+  # 系数 0.35 按 cheekPuff≈0.6 推的，可调。threshold 会砍掉安静时的小值。
+  MouthOpen:     {expr: "jawOpen + cheekPuff * 0.5", enabled: true, threshold: 0.15, clamp: [0, 1]}
+  # 嘴型 MouthSmile：VTS 语义是"0.5 居中的嘴型值"（中性=0.5，笑>0.5，撅嘴/皱眉<0.5）。
+  # 依据：VTS 自带 mediapipe 转换器的嘴型公式 (2 - frown - pucker + smile)/4。
+  # 撅嘴 = mouthPucker/Funnel 把嘴型压到 0.5 以下 → 模型 ParamMouthForm 变负。
+  # 系数可调：想让撅嘴更强，把 pucker 前的系数从 0.5 调大。
+  MouthSmile:    {expr: "clamp01(0.5 + (max(mouthSmileLeft, mouthSmileRight) - max(mouthFrownLeft, mouthFrownRight) - max(mouthPucker, mouthFunnel)) / 2)", enabled: true, clamp: [0, 1]}
   Brows:         {expr: "clamp01(0.5 + browInnerUp - (browDownLeft + browDownRight) / 2)", enabled: true}
   TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
   EyeOpenLeft:   {expr: "clamp01(1 - eyeBlinkRight)", enabled: true}
@@ -41,8 +47,13 @@ params:
   EyeLeftY:      {expr: "eyeLookDownLeft - eyeLookUpLeft", enabled: true, clamp: [-1, 1]}
   EyeRightX:     {expr: "eyeLookInRight - eyeLookOutRight", enabled: true, clamp: [-1, 1]}
   EyeRightY:     {expr: "eyeLookDownRight - eyeLookUpRight", enabled: true, clamp: [-1, 1]}
-  CheekPuff:     {expr: "cheekPuff", enabled: true, clamp: [0, 1]}
-  MouthX:        {expr: "jawLeft - jawRight", enabled: true, clamp: [-1, 1]}
+  # 鼓脸：官方 app 不用 CheekPuff 参数，是靠 MouthOpen 微涨（见 MouthOpen）。
+  # CheekPuff(p=17) 保持关闭，仅当你的模型专门映射了 Input=CheekPuff 时才需要开。
+  CheekPuff:     {expr: "cheekPuff", enabled: false, threshold: 0.1, clamp: [0, 1]}
+  # 嘴往一边提/撇（MouthX）：官方 app 嘴往左撇时发 MouthX=-1.0。
+  # ARKit 源用 mouthLeft/Right（整体侧移）+ mouthSmileL/R（单侧嘴角上提）。
+  # 符号按官方：嘴往主体左边 → MouthX 负。若模型方向反了，把 mouthRight/mouthLeft 对调。
+  MouthX:        {expr: "clamp((mouthRight - mouthLeft) + 0.5 * (mouthSmileRight - mouthSmileLeft) + 0.3 * (mouthStretchRight - mouthStretchLeft), -1, 1)", enabled: true, clamp: [-1, 1]}
   # 以下默认关闭，按模型需要开启：
   FaceAngry:     {expr: "(browDownLeft + browDownRight) / 2", enabled: false, clamp: [0, 1]}
   BrowLeftY:     {expr: "clamp01(browInnerUp - browDownLeft + 0.5)", enabled: false}

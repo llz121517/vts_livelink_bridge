@@ -77,10 +77,21 @@ pip install -r requirements.txt
 
 表情参数在 VTS 里每个模型默认映射可能有差异，用 `params` 段的表达式微调。
 
+## 黑盒抓包（对照官方 app 行为）
+
+想看官方 VTS iOS app 到底发了哪些参数值（比如撅嘴/鼓脸怎么映射），用中间人代理：
+
+1. 打开 VTS，跟踪服务器保持 25565
+2. `python capture.py`（代理监听 25566 → 转发到 25565）
+3. iPhone 官方 VTS app 连接目标改为 **本机 IP:25566**
+4. 对着手机做表情，终端实时打印 app 发的每个跟踪参数（`参数名: 值`）
+5. 可用 `--save 文件.txt` 同时存原始 JSON
+
 ## 测试
 
 ```powershell
 .venv\Scripts\python tests\test_parser.py   # 解析器单测（合成帧）
+.venv\Scripts\python tests\test_mapper.py   # 映射/阈值/眨眼平滑单测
 .venv\Scripts\python tests\test_e2e.py      # 端到端：解析→映射→JSON，mock TCP 服务器验证
 ```
 

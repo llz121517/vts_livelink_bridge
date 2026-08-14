@@ -48,6 +48,7 @@ PARAM_ID = {
     "BrowLeftY": 19,
     "BrowRightY": 20,
     "MouthX": 27,
+    "VoiceU": 56,   # ParamU（嘴型 U = 撅嘴/亲嘴），ARKit mouthPucker/Funnel 驱动
 }
 
 _FUNCS = {
