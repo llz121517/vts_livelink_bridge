@@ -31,9 +31,9 @@ head:
 params:
   # threshold = 噪声死区：低于该值的输入归零并按增益补偿重映射（防厚嘴唇/口型松弛误判张嘴）。
   # 例如 jawOpen 平时有 0.1~0.2 的底噪 → threshold 设 0.15，大于才真正张嘴。
-  # MouthOpen：官方 app 鼓腮帮子时 = MouthOpen 中性0.047→鼓脸0.136（+cheekPuff 贡献）。
-  # 系数 0.35 按 cheekPuff≈0.6 推的，可调。threshold 会砍掉安静时的小值。
-  MouthOpen:     {expr: "jawOpen + cheekPuff * 0.5", enabled: true, threshold: 0.15, clamp: [0, 1]}
+  # MouthOpen：官方 app 鼓脸时 MouthOpen≈0（嘴巴是闭的），不要掺 cheekPuff，
+  # 否则鼓脸时模型会张嘴。threshold 会砍掉安静时 jawOpen 的小底噪。
+  MouthOpen:     {expr: "jawOpen", enabled: true, threshold: 0.15, clamp: [0, 1]}
   # 嘴型 MouthSmile：VTS 语义是"0.5 居中的嘴型值"（中性=0.5，笑>0.5，撅嘴/皱眉<0.5）。
   # 依据：VTS 自带 mediapipe 转换器的嘴型公式 (2 - frown - pucker + smile)/4。
   # 撅嘴 = mouthPucker/Funnel 把嘴型压到 0.5 以下 → 模型 ParamMouthForm 变负。
@@ -47,9 +47,11 @@ params:
   EyeLeftY:      {expr: "eyeLookDownLeft - eyeLookUpLeft", enabled: true, clamp: [-1, 1]}
   EyeRightX:     {expr: "eyeLookInRight - eyeLookOutRight", enabled: true, clamp: [-1, 1]}
   EyeRightY:     {expr: "eyeLookDownRight - eyeLookUpRight", enabled: true, clamp: [-1, 1]}
-  # 鼓脸：官方 app 不用 CheekPuff 参数，是靠 MouthOpen 微涨（见 MouthOpen）。
-  # CheekPuff(p=17) 保持关闭，仅当你的模型专门映射了 Input=CheekPuff 时才需要开。
-  CheekPuff:     {expr: "cheekPuff", enabled: false, threshold: 0.1, clamp: [0, 1]}
+  # 鼓脸：官方 app 不驱动它（抓包显示鼓脸时全是中性值），所以要靠模型自己。
+  # 这里启用 CheekPuff(p=17) 把 ARKit cheekPuff 发出去；
+  # 关键：在 VTS 给当前模型加映射 Input=CheekPuff → 模型的腮帮参数，
+  #   模型没有腮帮参数就鼓不了（模型限制，参数发过去也没处用）。
+  CheekPuff:     {expr: "cheekPuff", enabled: true, threshold: 0.1, clamp: [0, 1]}
   # 嘴往一边提/撇（MouthX）：官方 app 嘴往左撇时发 MouthX=-1.0。
   # ARKit 源用 mouthLeft/Right（整体侧移）+ mouthSmileL/R（单侧嘴角上提）。
   # 符号按官方：嘴往主体左边 → MouthX 负。若模型方向反了，把 mouthRight/mouthLeft 对调。

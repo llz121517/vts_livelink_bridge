@@ -127,13 +127,15 @@ def test_pout_and_cheek_from_real_config():
     assert out[7] < 0.5, "撅嘴 → MouthSmile 应在 0.5 以下"
     # VoiceU 备选默认关闭
     assert 56 not in out, "VoiceU 备选默认应关闭"
-    # CheekPuff 参数默认关闭（官方 app 不用它）
-    assert 17 not in m.map({"cheekPuff": 0.9}), "CheekPuff 默认应关闭"
+    # CheekPuff 参数已启用（唯一驱动模型腮帮的途径，需 VTS 侧映射）
+    out = m.map({"cheekPuff": 0.6})
+    assert 17 in out, "CheekPuff 应被发送"
+    assert abs(out[17] - max(0.0, (0.6 - 0.1) / 0.9)) < 1e-6
 
-    # 鼓脸：cheekPuff 让 MouthOpen 涨（官方 app 语义）
+    # 鼓脸不应让 MouthOpen 变（官方 app 鼓脸时 MouthOpen≈0）
     rest = m.map({})[8]
     puff = m.map({"cheekPuff": 0.6, "jawOpen": 0.05})[8]
-    assert puff > rest, "鼓脸应抬高 MouthOpen"
+    assert abs(puff - rest) < 1e-9, "鼓脸不应抬嘴（官方 MouthOpen≈0）"
 
     # 静止嘴不应误触发撅嘴
     assert abs(m.map({})[7] - 0.5) < 1e-9
