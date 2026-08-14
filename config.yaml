@@ -19,7 +19,7 @@ fps: 30                  # 30~60；VTS 端按这个显示更新率
 # ARKit headYaw/Pitch/Roll 是弧度。VTS FaceAngleX/Y/Z 范围 ±30。
 # 若模型转头方向反了，改对应 sign；若轴错位（抬头变歪头），交换 source。
 head:
-  angle_x: {source: headYaw,   sign: 1, scale: 1, clamp: [-30, 30]}
+  angle_x: {source: headYaw,   sign: -1, scale: 1, clamp: [-30, 30]}
   angle_y: {source: headPitch, sign: 1, scale: 1, clamp: [-30, 30]}
   angle_z: {source: headRoll,  sign: 1, scale: 1, clamp: [-30, 30]}
 
@@ -33,8 +33,8 @@ params:
   MouthSmile:    {expr: "max(mouthSmileLeft, mouthSmileRight)", enabled: true, clamp: [0, 1]}
   Brows:         {expr: "clamp01(0.5 + browInnerUp - (browDownLeft + browDownRight) / 2)", enabled: true}
   TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
-  EyeOpenLeft:   {expr: "clamp01(1 - eyeBlinkLeft)", enabled: true}
-  EyeOpenRight:  {expr: "clamp01(1 - eyeBlinkRight)", enabled: true}
+  EyeOpenLeft:   {expr: "clamp01(1 - eyeBlinkRight)", enabled: true}
+  EyeOpenRight:  {expr: "clamp01(1 - eyeBlinkLeft)", enabled: true}
   EyeLeftX:      {expr: "eyeLookInLeft - eyeLookOutLeft", enabled: true, clamp: [-1, 1]}
   EyeLeftY:      {expr: "eyeLookDownLeft - eyeLookUpLeft", enabled: true, clamp: [-1, 1]}
   EyeRightX:     {expr: "eyeLookInRight - eyeLookOutRight", enabled: true, clamp: [-1, 1]}
