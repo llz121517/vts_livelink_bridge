@@ -20,6 +20,12 @@ Live Link Face (iPhone, UDP 11111) ──► bridge.py ──► VTube Studio (T
 - **内置诊断**：`--check` 自检、`--diag` 抓包、`--debug` 实时查看原始数据
 - **黑盒对照**：`tools/capture.py` 抓官方 app 的包，逐参数对齐行为
 
+> ### 暂不支持
+>
+> - **面部位置跟踪（相对坐标）**：Live Link Face 的二进制流只含头部旋转
+>   （headYaw/Pitch/Roll），不含头部位移。`FacePositionX/Y/Z` 恒为 0，
+>   模型不做前后/左右/上下的轻微位移（头部旋转与全部表情正常）。
+
 ## 环境要求
 
 - Windows 10/11（Python 3.10+）
