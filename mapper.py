@@ -49,27 +49,39 @@ PARAM_ID: dict[str, int] = {
 # 位置参数固定为 0（二进制流不含位移数据），但必须始终发送（VTS 内部会直接索引）。
 _POSITION_PIDS = (1, 2, 3)
 
-# 手机朝向 → 绕屏幕前向轴的旋转角（度）。
-# LLF 在横屏/倒置时仍能识脸，但头部旋转轴是竖屏系的，需反向转回。
-_ORIENT_ANGLE = {
-    "portrait": 0,
-    "landscape_right": -90,   # 朝右横屏（手机顶部朝右）
-    "landscape_left": 90,     # 朝左横屏（手机顶部朝左）
-    "upside_down": 180,       # 倒置
+# 手机朝向 → 头部旋转矫正：(yaw/pitch 置换矩阵, roll 基线, roll 符号)。
+# 真机抓包（orientation=portrait 直通）测得：
+#   朝右横屏：往右转头 → LLF pitch、抬头 → LLF yaw、歪头 → LLF roll（yaw↔pitch 交换），
+#     中性 roll=-π/2（手机横放泄漏），需补基线。
+#   倒置：轴向不置换（转头→yaw、抬头→pitch、歪头→roll），
+#     但中性 roll=+π 且欧拉角会在 ±π 处回绕（抬头时 roll 从 +π 跳到 -π），
+#     需 roll 基线归一化 + 回绕处理，否则模型 angleZ 会瞬间 +30↔-30 跳变。
+# 眼部/嘴部 blendshape 不受朝向影响，无需矫正。
+_ORIENT_CORRECTION = {
+    "portrait":        (((1, 0), (0, 1)), 0.0, 1.0),
+    "landscape_right": (((0, -1), (1, 0)), -math.pi / 2, 1.0),   # yaw=-pitch, pitch=yaw, 去 -π/2 基线
+    "landscape_left":  (((0, 1), (-1, 0)), math.pi / 2, 1.0),    # yaw=+pitch, pitch=-yaw（与右横相反）
+    "upside_down":     (((-1, 0), (0, -1)), math.pi, -1.0),      # yaw/pitch 取反, roll 去 +π 基线 + 取反
 }
 
 
-def _orient_head(yaw: float, pitch: float, roll: float, angle_deg: float) -> tuple[float, float, float]:
-    """把设备系头部旋转转回竖屏系（绕前向 Z 轴反向旋转）。
+def _wrap_pi(a: float) -> float:
+    """把角度归一化到 (-π, π]，消除欧拉角 ±π 回绕跳变。"""
+    while a > math.pi:
+        a -= 2 * math.pi
+    while a < -math.pi:
+        a += 2 * math.pi
+    return a
 
-    头部旋转幅度 <~30°，用旋转矢量近似足够精确：ω' = Rz(θ)·ω，ω=(pitch, yaw, roll)。
-    90°/180° 时等价于轴向置换 + 符号翻转。
-    """
-    a = math.radians(angle_deg)
-    c, s = math.cos(a), math.sin(a)
-    new_pitch = pitch * c - yaw * s
-    new_yaw = pitch * s + yaw * c
-    return new_yaw, new_pitch, roll
+
+def _orient_head(yaw: float, pitch: float, roll: float, matrix, roll_baseline: float, roll_sign: float) -> tuple[float, float, float]:
+    """按朝向置换矩阵 + roll 基线归一化/回绕，把设备系头部旋转转回竖屏系。"""
+    m = matrix
+    return (
+        m[0][0] * yaw + m[0][1] * pitch,
+        m[1][0] * yaw + m[1][1] * pitch,
+        roll_sign * _wrap_pi(roll - roll_baseline),
+    )
 
 
 class BlinkSmoother:
@@ -184,12 +196,14 @@ class Mapper:
             bs["eyeBlinkLeft"] = self._blink["left"].update(bs.get("eyeBlinkLeft", 0.0), dt)
             bs["eyeBlinkRight"] = self._blink["right"].update(bs.get("eyeBlinkRight", 0.0), dt)
 
-        # 设备朝向矫正：横屏/倒置时把头部旋转轴转回竖屏系
+        # 设备朝向矫正：横屏/倒置时把头部旋转轴转回竖屏系（含 roll 基线归一化 + 回绕）
         orientation = self.head_cfg.get("orientation", "portrait")
-        angle = _ORIENT_ANGLE.get(orientation, 0)
-        if angle:
+        if orientation != "portrait":
+            matrix, roll_baseline, roll_sign = _ORIENT_CORRECTION.get(
+                orientation, _ORIENT_CORRECTION["portrait"])
             y, p, r = _orient_head(
-                bs.get("headYaw", 0.0), bs.get("headPitch", 0.0), bs.get("headRoll", 0.0), angle)
+                bs.get("headYaw", 0.0), bs.get("headPitch", 0.0), bs.get("headRoll", 0.0),
+                matrix, roll_baseline, roll_sign)
             bs["headYaw"], bs["headPitch"], bs["headRoll"] = y, p, r
 
         env = {k: v for k, v in bs.items()}

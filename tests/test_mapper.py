@@ -152,15 +152,28 @@ def test_cheek_puff_from_real_config():
 
 
 def test_orientation_correction():
-    """朝向矫正：朝右横屏(-90°)时 yaw→pitch；倒置(180°)时 yaw/pitch 取反。"""
-    from mapper import _orient_head
+    """朝向矫正：横屏 yaw↔pitch 交换 + roll 基线归一化，倒置 ±π 回绕不跳变。"""
+    import math
 
-    y, p, r = _orient_head(0.2, 0.0, 0.0, -90)
-    assert abs(p - 0.2) < 1e-9, "朝右横屏：yaw 应转到 pitch"
-    assert abs(y) < 1e-9
-    y, p, r = _orient_head(0.1, 0.2, 0.3, 180)
-    assert abs(y + 0.1) < 1e-9 and abs(p + 0.2) < 1e-9 and abs(r - 0.3) < 1e-9
-    y, p, r = _orient_head(0.1, 0.2, 0.3, 0)  # portrait：不变
+    from mapper import _ORIENT_CORRECTION, _orient_head
+
+    # landscape_right: yaw=-pitch, pitch=yaw；roll 去 -π/2 基线
+    m, rb, rs = _ORIENT_CORRECTION["landscape_right"]
+    y, p, r = _orient_head(0.1, 0.2, -math.pi / 2 + 0.5, m, rb, rs)
+    assert abs(y + 0.2) < 1e-9 and abs(p - 0.1) < 1e-9, "yaw=-pitch, pitch=yaw"
+    assert abs(r - 0.5) < 1e-9, "roll 去基线后应等于 0.5"
+
+    # upside_down: 跨 ±π 回绕不跳变（roll 从 +π 到 -π 都是同一角度）
+    m, rb, rs = _ORIENT_CORRECTION["upside_down"]
+    y, p, r1 = _orient_head(0.1, 0.2, math.pi - 0.1, m, rb, rs)
+    _, _, r2 = _orient_head(0.1, 0.2, -math.pi + 0.1, m, rb, rs)
+    assert abs(y + 0.1) < 1e-9 and abs(p + 0.2) < 1e-9, "yaw/pitch 取反"
+    assert abs(r1) < 0.2 and abs(r2) < 0.2, "跨 ±π 不应跳变"
+    assert abs(r1 + r2) < 0.3, "±π 两侧应接近同一个角度"
+
+    # portrait: 恒等
+    m, rb, rs = _ORIENT_CORRECTION["portrait"]
+    y, p, r = _orient_head(0.1, 0.2, 0.3, m, rb, rs)
     assert abs(y - 0.1) < 1e-9 and abs(p - 0.2) < 1e-9 and abs(r - 0.3) < 1e-9
 
 

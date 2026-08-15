@@ -103,8 +103,9 @@ def main() -> int:
     cfg["vts"]["host"] = "127.0.0.1"
     cfg["vts"]["port"] = _free_port()
     udp_port = _free_port()
-    # e2e 只喂一帧，禁用有状态的眨眼平滑，聚焦协议链路
+    # e2e 只喂一帧，禁用有状态的眨眼平滑、固定朝向，聚焦协议链路
     cfg["blink_smoothing"]["enabled"] = False
+    cfg.setdefault("head", {})["orientation"] = "portrait"
 
     mock = MockVTSServer(cfg["vts"]["port"])
     parser = LiveLinkFaceListener(udp_port=udp_port, bind_ip="127.0.0.1")
