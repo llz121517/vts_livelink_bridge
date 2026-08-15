@@ -30,8 +30,7 @@ def make_cfg(blink: bool, threshold=None):
             "EyeOpenRight": {"expr": "clamp01(1 - eyeBlinkRight)", "enabled": True},
         },
         "blink_smoothing": {
-            "enabled": blink, "close_time": 0.05, "open_time": 0.15,
-            "trigger": 0.35, "release": 0.2,
+            "enabled": blink, "open_time": 0.15, "trigger": 0.35, "release": 0.2,
         },
     }
     if threshold is not None:
@@ -59,7 +58,7 @@ def test_no_threshold_no_effect():
 
 def test_blink_forced_complete():
     """瞬间眨眼 → 强制全闭并保持，然后限速平滑睁开。"""
-    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
+    s = BlinkSmoother(open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
     assert s.update(0.0, DT) < 0.01, "睁开时应输出≈0"
     assert s.update(0.8, DT) == 1.0, "触发即强制全闭"
     assert s.update(0.1, DT) == 1.0, "应保持全闭（hold_time 内）"
@@ -78,7 +77,7 @@ def test_blink_forced_complete():
 
 def test_blink_slow_open_rate_limited():
     """慢速眯眼（不触发强制）后睁眼：睁眼限速，不瞬间跳开。"""
-    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
+    s = BlinkSmoother(open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
     for r in (0.05, 0.15, 0.25, 0.30):  # 眯到 0.30（低于 trigger 0.35，不触发强制）
         s.update(r, DT)
     v1 = s.update(0.0, DT)  # 眼睛瞬间全开
@@ -93,7 +92,7 @@ def test_blink_pass_through_below_trigger():
 
 def test_blink_hold_while_closed():
     """眼睛一直闭着（长眨眼）→ 保持全闭。"""
-    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2)
+    s = BlinkSmoother(open_time=0.15, trigger=0.35, release=0.2)
     s.update(0.9, DT)
     for _ in range(10):
         assert s.update(0.9, DT) == 1.0
@@ -101,7 +100,7 @@ def test_blink_hold_while_closed():
 
 def test_blink_no_flicker_on_first_closed_frame():
     """第一帧就已是闭合 → 不应先闪开一下。"""
-    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2)
+    s = BlinkSmoother(open_time=0.15, trigger=0.35, release=0.2)
     assert s.update(1.0, DT) == 1.0, "第一帧已闭合应直接全闭"
 
 

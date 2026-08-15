@@ -24,7 +24,10 @@ import logging
 import sys
 import time
 
+import blendshape_order
+
 from config import DEFAULT_CONFIG, load_config
+from livelink_frame import decode_frame, pack_frame
 from livelink_udp import LiveLinkFaceListener
 from mapper import Mapper
 from vts_client import VTSClient, build_payload
@@ -67,7 +70,6 @@ def run_check(cfg: dict) -> None:
         "mouthLeft": 0.0, "mouthRight": 0.5,
         "headYaw": 0.2, "headPitch": -0.1, "headRoll": 0.05,
     }
-    import blendshape_order
     bs = dict.fromkeys(blendshape_order.BLEND_SHAPE_NAMES, 0.0)
     bs.update(sample)
 
@@ -76,7 +78,6 @@ def run_check(cfg: dict) -> None:
     for p, v in sorted(out.items()):
         print(f"  p={p:>2}  {v:+.4f}")
 
-    from livelink_frame import decode_frame, pack_frame
     decoded = decode_frame(pack_frame(bs))
     print(f"\n帧往返解析一致: {decoded is not None and abs(decoded['jawOpen'] - 0.8) < 1e-6}")
     print("\n配置加载 OK。")

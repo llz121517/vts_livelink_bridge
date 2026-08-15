@@ -7,11 +7,10 @@
 
 用法：
   1. 打开 VTS，跟踪服务器保持 25565
-  2. 运行:  python capture.py                 # 默认 25566 → 127.0.0.1:25565
+  2. 运行:  python tools/capture.py            # 默认 25566 → 127.0.0.1:25565
   3. iPhone 上打开官方 VTS iOS app，连接目标 IP 填本机局域网 IP、端口填 25566
-  4. 对着手机做表情（中性脸/笑/撅嘴/鼓脸/吐舌…），终端打印 app 实际发的数据
-  5. 关键：做"撅嘴/鼓脸"时看 MouthSmile / CheekPuff 等参数怎么变
-  6. Ctrl+C 退出；可用 --save 同时把原始 JSON 存下来
+  4. 对着手机做表情（中性脸/笑/鼓脸/吐舌…），终端打印 app 实际发的数据
+  5. Ctrl+C 退出；可用 --save 同时把原始 JSON 存下来
 """
 
 from __future__ import annotations

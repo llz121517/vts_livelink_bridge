@@ -18,10 +18,12 @@ fps: 30                  # 30~60；VTS 端按这个显示更新率
 # ---- 头部角度（弧度 → 度）----
 # ARKit headYaw/Pitch/Roll 是弧度。若模型转头方向反了，改对应 sign；
 # 若轴错位（抬头变歪头），交换 source。
-# orientation：手机朝向。LLF 在横屏/倒置时仍能识脸，但头部旋转轴还是竖屏系的，
-#   手机一转 90° 轴就乱了（转头变抬头、前后/左右对调）。选对应朝向即自动转回竖屏系。
-#   值：portrait | landscape_right(朝右横屏) | landscape_left(朝左横屏) | upside_down(倒置)
-#   若某个朝向的方向反了（比如转头反/抬头反），告诉我，我把该朝向的旋转角符号翻一下。
+# orientation：手机朝向。LLF 在横屏/倒置时仍能识脸，但头部旋转轴是竖屏系的，
+#   手机一转 90° 轴就乱了（转头变抬头、前后/左右对调）。选对应朝向即自动转回竖屏系：
+#   - portrait        竖屏（默认）
+#   - landscape_right 朝右横屏（顶部朝右）
+#   - landscape_left  朝左横屏（顶部朝左）
+#   - upside_down     倒置（已处理 ±π 回绕，不会跳变）
 head:
   orientation: upside_down
   angle_x: {source: headYaw,   sign: -1, scale: 1, clamp: [-30, 30]}
@@ -48,9 +50,9 @@ params:
   TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
 
   # 眨眼（按你的习惯左右对调：闭右眼→模型左眼闭）。
-  # eyeBlink 用"鼓脸同款放大"：(x-0.1)/0.3，解决 Live Link Face 原始值偏弱、
+  # eyeBlink 用"鼓脸同款放大"：(x-0.1)/0.5，解决 Live Link Face 原始值偏弱、
   # 眯眼/眨眼时模型闭不够的问题。
-  #   数值可调：眼闭太猛(稍微眯就全闭)把 0.3 调大；闭不够把 0.3 调小。
+  #   数值可调：眼闭太猛(稍微眯就全闭)把 0.5 调大；闭不够把 0.5 调小。
   EyeOpenLeft:   {expr: "clamp01(1 - clamp01((eyeBlinkRight - 0.1) / 0.5))", enabled: true}
   EyeOpenRight:  {expr: "clamp01(1 - clamp01((eyeBlinkLeft - 0.1) / 0.5))", enabled: true}
 

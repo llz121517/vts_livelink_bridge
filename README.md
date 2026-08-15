@@ -63,11 +63,12 @@ pip install -r requirements.txt
    低于 `threshold` 的输入归零，并按增益补偿重映射（`(v-th)/(1-th)`），
    避免厚嘴唇/口型松弛导致"嘴一直张着"的误判。数值可调到实际闭嘴时的 jawOpen 底噪。
 
-2. **`blink_smoothing`（强制完整眨眼）**——作用在原始 eyeBlink 上（0=睁 1=闭）：
-   - 闭合度 ≥ `trigger` → 强制触发一次完整眨眼（先全闭）
-   - 眼睛确实还闭着 → 保持全闭；raw 已睁开 → 按 `open_time` 平滑睁开
-   - 解决 30fps 捕不到完整眨眼时眼睛"跳变"的问题，逻辑类似官方 app
-   - 因为是作用在 raw 值上，不影响你在 `params` 里已经调好的左右眼对调
+2. **`blink_smoothing`（眨眼平滑）**——作用在原始 eyeBlink 上（0=睁 1=闭）：
+   - 闭合度 ≥ `trigger` → 判定眨眼，强制闭到 1，至少保持 `hold_time`
+     （补全 30fps 漏采的瞬间眨眼）
+   - 眼睛确实还闭着（≥ `release`）→ 保持全闭
+   - **睁眼一律限速**：每秒最多睁开 1/`open_time`，慢速眯眼后睁眼也平滑，不跳变
+   - 作用在 raw 值上，不影响 `params` 里调好的左右眼对调
 
 ## 校准（轴方向/符号）
 
@@ -78,9 +79,20 @@ pip install -r requirements.txt
 
 表情参数在 VTS 里每个模型默认映射可能有差异，用 `params` 段的表达式微调。
 
+### 手机朝向（横屏 / 倒置）
+
+LLF 在横屏/倒置时仍能识脸，但头部旋转轴还是竖屏系的，手机一转 90° 轴就乱了
+（转头变抬头、前后/左右对调）。在 `head.orientation` 选对应朝向即可自动转回竖屏系
+（含 roll 基线补偿和 ±π 回绕处理，倒置时歪头不会跳变）：
+
+- `portrait`：竖屏（默认）
+- `landscape_right`：朝右横屏
+- `landscape_left`：朝左横屏
+- `upside_down`：倒置
+
 ## 黑盒抓包（对照官方 app 行为）
 
-想看官方 VTS iOS app 到底发了哪些参数值（比如撅嘴/鼓脸怎么映射），用中间人代理：
+想看官方 VTS iOS app 到底发了哪些参数值（比如鼓脸怎么映射），用中间人代理：
 
 1. 打开 VTS，跟踪服务器保持 25565
 2. `python tools/capture.py`（代理监听 25566 → 转发到 25565）
@@ -91,8 +103,8 @@ pip install -r requirements.txt
 ## 测试
 
 ```powershell
-.venv\Scripts\python tests\test_parser.py   # 解析器单测（合成帧）
-.venv\Scripts\python tests\test_mapper.py   # 映射/阈值/眨眼平滑单测
+.venv\Scripts\python tests\test_frame.py    # 帧编解码单测（合成帧）
+.venv\Scripts\python tests\test_mapper.py   # 映射/阈值/眨眼平滑/朝向单测
 .venv\Scripts\python tests\test_e2e.py      # 端到端：解析→映射→JSON，mock TCP 服务器验证
 ```
 

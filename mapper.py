@@ -96,10 +96,8 @@ class BlinkSmoother:
       所以慢速眯眼后睁眼也会平滑，不会瞬间跳开。
     """
 
-    def __init__(self, close_time: float = 0.05, open_time: float = 0.15,
-                 trigger: float = 0.35, release: float = 0.2,
-                 hold_time: float = 0.08):
-        self.close_time = close_time  # 保留兼容（闭眼为瞬时，未使用）
+    def __init__(self, open_time: float = 0.15, trigger: float = 0.35,
+                 release: float = 0.2, hold_time: float = 0.08):
         self.open_time = open_time
         self.trigger = trigger
         self.release = release
@@ -161,7 +159,6 @@ class Mapper:
         if self.blink_cfg.get("enabled", False):
             def _mk() -> BlinkSmoother:
                 return BlinkSmoother(
-                    close_time=float(self.blink_cfg.get("close_time", 0.05)),
                     open_time=float(self.blink_cfg.get("open_time", 0.15)),
                     trigger=float(self.blink_cfg.get("trigger", 0.35)),
                     release=float(self.blink_cfg.get("release", 0.2)),
