@@ -52,7 +52,7 @@ params:
   #   (cheekPuff - 0.12) / 0.33  → 死区 0.12 以下归零，raw 到 0.45 时 = 1.0。
   # 数值可调：鼓脸没反应把 0.33 调小；安静时误鼓把 0.12 调大。
   # 前提：VTS 里模型需绑定 Input=CheekPuff（你模型用官方 app 能鼓，说明已绑定）。
-  CheekPuff:     {expr: "clamp01((cheekPuff - 0.12) / 0.2)", enabled: true, clamp: [0, 1]}
+  CheekPuff:     {expr: "clamp01((cheekPuff - 0.12) / 0.3)", enabled: true, clamp: [0, 1]}
   # 嘴往一边提/撇（MouthX）：官方 app 嘴往左撇时发 MouthX=-1.0。
   # ARKit 源用 mouthLeft/Right（整体侧移）+ mouthSmileL/R（单侧嘴角上提）。
   # 符号按官方：嘴往主体左边 → MouthX 负。若模型方向反了，把 mouthRight/mouthLeft 对调。
