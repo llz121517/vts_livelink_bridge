@@ -50,55 +50,50 @@ PARAM_ID: dict[str, int] = {
 _POSITION_PIDS = (1, 2, 3)
 
 
-def _smoothstep(t: float) -> float:
-    """0→1 三次 Hermite 平滑，带夹取。"""
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
 class BlinkSmoother:
     """眨眼平滑（作用在原始 eyeBlink：0=睁, 1=闭）。
 
-    阈值触发逻辑（简单可靠）：
-    - raw 闭合度 ≥ trigger → 触发一次"完整眨眼"，强制闭到 1
-    - 闭眼期间若 raw 确实还闭着（≥ release）→ 保持全闭（长眨眼）
-    - raw 已睁开 → 按 open_time 平滑睁开；即使 30fps 漏采到完整眨眼也会补全
+    阈值触发 + **限速睁开**：
+    - raw 闭合度 ≥ trigger → 判定眨眼，强制全闭并至少保持 hold_time
+      （补全 30fps 漏采的瞬间眨眼）
+    - 闭眼（闭合度上升）：瞬时跟随（眼睛能快速闭上）
+    - 睁眼（闭合度下降）：**限速**，每秒最多睁开 1/open_time，任何来源都不跳变
+      —— 睁眼动画基于"当前闭合位置"而非"触发后经过的时间"，
+      所以慢速眯眼后睁眼也会平滑，不会瞬间跳开。
     """
 
     def __init__(self, close_time: float = 0.05, open_time: float = 0.15,
-                 trigger: float = 0.35, release: float = 0.2):
-        self.close_time = close_time
+                 trigger: float = 0.35, release: float = 0.2,
+                 hold_time: float = 0.08):
+        self.close_time = close_time  # 保留兼容（闭眼为瞬时，未使用）
         self.open_time = open_time
         self.trigger = trigger
         self.release = release
+        self.hold_time = hold_time  # 眨眼最小全闭保持时间（秒）
         self._active = False
         self._t = 0.0
+        self._last_close = 0.0
 
     def update(self, raw_close: float, dt: float) -> float:
-        if not self._active:
-            if raw_close >= self.trigger:
-                self._active = True
-                # 触发时眼睛已确实闭合 → 跳过闭合斜坡直接全闭（避免闪开一下）；
-                # 否则从 0 走闭合斜坡。
-                self._t = self.close_time if raw_close >= self.release else 0.0
-            else:
-                return raw_close  # 未触发：原样透传，部分闭合如实显示
-        else:
+        if not self._active and raw_close >= self.trigger:
+            self._active = True
+            self._t = 0.0
+        if self._active:
             self._t += max(dt, 0.0)
-            total = self.close_time + self.open_time
-            if self._t >= total and raw_close < self.release:
+            # 眼睛已睁开 且 已保持足够久 → 结束强制，进入限速睁开
+            if raw_close < self.release and self._t >= self.hold_time:
                 self._active = False
 
-        if self._t < self.close_time:
-            # 闭合斜坡（只在"触发时尚未真正闭合"的短暂眨眼场景出现）
-            return _smoothstep(self._t / self.close_time)
+        target = 1.0 if self._active else raw_close
 
-        if raw_close >= self.release:
-            # 眼睛仍闭着 → 保持全闭，等睁开再平滑复位
-            return 1.0
-
-        k = (self._t - self.close_time) / self.open_time
-        return 1.0 - _smoothstep(k)
+        if target < self._last_close:
+            # 睁眼：限速，每秒最多睁开 1/open_time
+            max_open = dt / self.open_time
+            close = max(target, self._last_close - max_open)
+        else:
+            close = target  # 闭眼：瞬时跟随
+        self._last_close = close
+        return close
 
 
 class Mapper:
@@ -132,16 +127,17 @@ class Mapper:
         if self.blink_cfg.get("enabled", False):
             def _mk() -> BlinkSmoother:
                 return BlinkSmoother(
-                    float(self.blink_cfg.get("close_time", 0.05)),
-                    float(self.blink_cfg.get("open_time", 0.15)),
-                    float(self.blink_cfg.get("trigger", 0.35)),
-                    float(self.blink_cfg.get("release", 0.2)),
+                    close_time=float(self.blink_cfg.get("close_time", 0.05)),
+                    open_time=float(self.blink_cfg.get("open_time", 0.15)),
+                    trigger=float(self.blink_cfg.get("trigger", 0.35)),
+                    release=float(self.blink_cfg.get("release", 0.2)),
+                    hold_time=float(self.blink_cfg.get("hold_time", 0.08)),
                 )
             self._blink = {"left": _mk(), "right": _mk()}
             log.info(
-                "眨眼平滑已启用 (close=%.2fs open=%.2fs trigger=%.2f release=%.2f)",
-                float(self.blink_cfg.get("close_time", 0.05)),
+                "眨眼平滑已启用 (open=%.2fs hold=%.2fs trigger=%.2f release=%.2f)",
                 float(self.blink_cfg.get("open_time", 0.15)),
+                float(self.blink_cfg.get("hold_time", 0.08)),
                 float(self.blink_cfg.get("trigger", 0.35)),
                 float(self.blink_cfg.get("release", 0.2)),
             )

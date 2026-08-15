@@ -70,13 +70,13 @@ params:
   BrowLeftY:     {expr: "clamp01(browInnerUp - browDownLeft + 0.5)", enabled: false}
   BrowRightY:    {expr: "clamp01(browInnerUp - browDownRight + 0.5)", enabled: false}
 
-# ---- 眨眼平滑（30fps 捕不到瞬间眨眼时强制补全，逻辑类似官方 app）----
+# ---- 眨眼平滑（30fps 捕不到瞬间眨眼时强制补全）----
 # 作用在原始 eyeBlink 上（0=睁 1=闭）：
-#   raw 闭合度 ≥ trigger → 触发一次完整眨眼（强制闭到 1）
-#   眼睛确实还闭着 → 保持全闭；raw 已睁开 → 按 open_time 平滑睁开
+#   raw 闭合度 ≥ trigger → 判定眨眼，强制闭到 1，至少保持 hold_time
+#   睁眼一律**限速**：每秒最多睁开 1/open_time，慢速眯眼后睁眼也平滑
 blink_smoothing:
   enabled: true
-  close_time: 0.05        # 秒，闭眼到位时长（一般很快）
   open_time: 0.35         # 秒，睁眼平滑时长（这个决定"完整眨眼"的观感）
-  trigger: 0.3            # raw 闭合度超过此值触发强制眨眼
-  release: 0.2            # raw 低于此值视为眼睛已睁开
+  hold_time: 0.06         # 秒，眨眼最小全闭保持时间（补全漏采的瞬间眨眼）
+  trigger: 0.45            # raw 闭合度超过此值触发强制眨眼
+  release: 0.35            # raw 低于此值视为眼睛已睁开

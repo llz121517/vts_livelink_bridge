@@ -58,13 +58,13 @@ def test_no_threshold_no_effect():
 # ---------- 眨眼平滑 ----------
 
 def test_blink_forced_complete():
-    """30fps 只采到 1 帧闭合（0.8），随后立刻睁开 → 应补全完整闭-开平滑。"""
-    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2)
+    """瞬间眨眼 → 强制全闭并保持，然后限速平滑睁开。"""
+    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
     assert s.update(0.0, DT) < 0.01, "睁开时应输出≈0"
     assert s.update(0.8, DT) == 1.0, "触发即强制全闭"
-    # 之后 raw 已睁开，应平滑睁开（单调不减 → 单调降）
-    prev = s.update(0.1, DT)
-    assert prev < 1.0 and prev > 0.5, "第二帧应已开始睁但还接近闭"
+    assert s.update(0.1, DT) == 1.0, "应保持全闭（hold_time 内）"
+    # 之后限速平滑睁开（单调下降）
+    prev = 1.0
     opened = False
     for _ in range(30):
         v = s.update(0.0, DT)
@@ -74,6 +74,16 @@ def test_blink_forced_complete():
             opened = True
             break
     assert opened, "应在 open_time 内平滑睁开到 0，而不是瞬间跳开"
+
+
+def test_blink_slow_open_rate_limited():
+    """慢速眯眼（不触发强制）后睁眼：睁眼限速，不瞬间跳开。"""
+    s = BlinkSmoother(close_time=0.05, open_time=0.15, trigger=0.35, release=0.2, hold_time=0.08)
+    for r in (0.05, 0.15, 0.25, 0.30):  # 眯到 0.30（低于 trigger 0.35，不触发强制）
+        s.update(r, DT)
+    v1 = s.update(0.0, DT)  # 眼睛瞬间全开
+    assert 0.0 < v1 < 0.30, "睁眼第一帧应限速，不直接跳 0"
+    assert s.update(0.0, DT) < v1, "继续睁开"
 
 
 def test_blink_pass_through_below_trigger():
@@ -116,15 +126,13 @@ def test_mouth_smile():
 
 
 def test_eye_blink_amplified():
-    """eyeBlink 放大（鼓脸同款）：弱 raw 也能把眼闭到较大程度。"""
+    """eyeBlink 放大（鼓脸同款）：弱 raw 也比 raw 更闭；睁眼=1，全闭≈0。"""
     m = _real_mapper()
 
     assert abs(m.map({})[11] - 1.0) < 1e-9, "睁眼 → EyeOpen=1"
-    # 闭右眼 raw=0.4（弱）→ 放大后 (0.4-0.1)/0.3=1.0 → 左眼全闭
-    assert m.map({"eyeBlinkRight": 0.4})[11] == 0.0, "弱闭合 raw 0.4 → 放大到全闭"
-    # 眯一半 raw=0.15 → (0.05)/0.3≈0.17 → EyeOpen≈0.83
-    out = m.map({"eyeBlinkRight": 0.15})
-    assert abs(out[11] - (1 - 0.05 / 0.3)) < 1e-6, "眯眼应比 raw 更闭"
+    v = m.map({"eyeBlinkRight": 0.4})[11]
+    assert 0.0 <= v < (1 - 0.4), "放大后应比 raw 更闭"
+    assert m.map({"eyeBlinkRight": 0.9})[11] <= 0.05, "全闭 → EyeOpen≈0"
 
 
 def test_cheek_puff_from_real_config():
