@@ -25,7 +25,7 @@ import time
 from datetime import datetime
 from typing import Optional
 
-# FaceTrackingParam 枚举（p 整数 → 名称），见反编译 FaceTrackingParamInfo.cs
+# FaceTrackingParam 枚举（p 整数 → 名称），见 VTS 跟踪参数枚举定义
 PARAM_NAMES: list[str] = [
     "UnknownParameter", "FacePositionX", "FacePositionY", "FacePositionZ",
     "FaceAngleX", "FaceAngleY", "FaceAngleZ", "MouthSmile", "MouthOpen",

@@ -1,6 +1,6 @@
-"""VTube Studio 网络跟踪客户端（伪装 iOS app）。
+"""VTube Studio 网络跟踪客户端。
 
-协议（反编译 ``VTubeStudioNetworkServer`` / ``VTubeStudioNetworkClient`` 确认）：
+协议（对照 VTube Studio 跟踪服务器行为确认）：
 - TCP 连接 VTS PC 端跟踪服务器，默认 25565
 - 每消息 = 4 字节大端长度前缀 + JSON payload（TelepathyVTS 分帧）
 - JSON 为 Unity ``JsonUtility.ToJson(VTubeStudioNetworkMessage)`` 格式：
@@ -18,7 +18,7 @@ import struct
 import time
 from typing import Optional
 
-log = logging.getLogger("vts")
+log = logging.getLogger(__name__)
 
 # 对齐 VTubeStudioNetworkMessage 枚举
 MESSAGE_TYPE_FACE_TRACKING_UPDATE = 1

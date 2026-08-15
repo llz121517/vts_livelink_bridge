@@ -1,8 +1,8 @@
 """ARKit blendshape → VTS FaceTrackingParam 映射。
 
 职责：
-- ``PARAM_ID``：VTS 跟踪参数枚举整数表（p → 名称），与反编译
-  ``FaceTrackingParamInfo.cs`` 一致，只用面部相关子集。
+- ``PARAM_ID``：VTS 跟踪参数枚举整数表（p → 名称），与 VTS 跟踪参数枚举定义一致，
+  只用面部相关子集。
 - ``BlinkSmoother``：眨眼平滑（30fps 捕不到完整眨眼时强制补全，逻辑类似官方 app）。
 - ``Mapper``：把一帧 ``{blendshape_name: float}`` 映射为 ``{p: float}``。
 
@@ -19,9 +19,9 @@ from typing import Optional
 
 from expr import safe_eval
 
-log = logging.getLogger("mapper")
+log = logging.getLogger(__name__)
 
-# FaceTrackingParam 枚举整数（见反编译 FaceTrackingParamInfo.cs），仅面部子集。
+# FaceTrackingParam 枚举整数（见 VTS 跟踪参数枚举定义），仅面部子集。
 PARAM_ID: dict[str, int] = {
     "FacePositionX": 1,
     "FacePositionY": 2,

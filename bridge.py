@@ -32,6 +32,7 @@ from livelink_udp import LiveLinkFaceListener
 from mapper import Mapper
 from vts_client import VTSClient, build_payload
 
+# 入口脚本直接运行时 __name__ 是 __main__，这里固定为 bridge，日志显示一致
 log = logging.getLogger("bridge")
 
 
@@ -46,9 +47,9 @@ def _fix_console() -> None:
             pass
 
 
-def _setup_logging() -> None:
+def _setup_logging(debug: bool = False) -> None:
     logging.basicConfig(
-        level=logging.INFO,
+        level=logging.DEBUG if debug else logging.INFO,
         format="%(asctime)s %(levelname)-7s [%(name)s] %(message)s",
         datefmt="%H:%M:%S",
     )
@@ -196,7 +197,8 @@ def main() -> int:
     args = ap.parse_args()
 
     _fix_console()
-    _setup_logging()
+    # --debug / --diag 开启 DEBUG 级别，显示 UDP 诊断窗口、包统计、丢包提示等
+    _setup_logging(debug=args.debug or args.diag)
     try:
         cfg = load_config(args.config)
     except Exception as exc:  # noqa: BLE001

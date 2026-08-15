@@ -22,7 +22,7 @@ from typing import Optional
 
 from blendshape_order import BLEND_SHAPE_NAMES, NUM_BLEND_SHAPES
 
-log = logging.getLogger("livelink.frame")
+log = logging.getLogger(__name__)
 
 # 布局 A 常量
 A_FIXED_HEADER = 45          # version(4) + '$'+uuid(37) + name_len(4)

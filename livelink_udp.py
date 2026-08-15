@@ -19,7 +19,7 @@ from typing import Optional
 
 from livelink_frame import decode_frame_diag
 
-log = logging.getLogger("livelink")
+log = logging.getLogger(__name__)
 
 _DIAG_DATAGRAMS = 20
 _DIAG_WINDOW_S = 10.0
@@ -58,7 +58,7 @@ class LiveLinkFaceListener:
         self._thread = threading.Thread(target=self._recv_loop, daemon=True)
         self._thread.start()
         log.info("Live Link Face UDP 监听中: %s:%d", self.bind_ip, self.udp_port)
-        log.info(
+        log.debug(
             "诊断窗口已开启：收到前 %d 个包会逐个打印。若一直显示 0 个包，"
             "先查防火墙是否放行 UDP %d 入站，并确认 iPhone 上 Live Link Face 的 "
             "目标 IP/端口填对了。",
@@ -119,7 +119,7 @@ class LiveLinkFaceListener:
                     (time.time() - self._start_time) < _DIAG_WINDOW_S:
                 self._diag_seen += 1
                 ok = "解析OK" if frame is not None else "拒绝"
-                log.info(
+                log.debug(
                     "[诊断 %d/%d] %s:%d len=%d 前24字节=%s -> %s (%s)",
                     self._diag_seen, _DIAG_DATAGRAMS,
                     addr[0], addr[1], len(data), data[:24].hex(" "),
@@ -131,7 +131,7 @@ class LiveLinkFaceListener:
                 # 诊断窗口过后，被拒包降频打印，避免刷屏
                 if self._diag_seen >= _DIAG_DATAGRAMS and \
                         self.total_rejected % 50 == 1:
-                    log.warning(
+                    log.debug(
                         "收到但解析失败: len=%d 头=%s 原因=%s",
                         len(data), data[:24].hex(" "), reason,
                     )
@@ -147,14 +147,14 @@ class LiveLinkFaceListener:
         if now - self._last_stats_time < _STATS_INTERVAL_S:
             return
         self._last_stats_time = now
-        log.info(
+        log.debug(
             "UDP 统计: 共收到 %d 包/%d 字节, 解码 %d, 拒绝 %d  |  %d 包/10秒",
             self.total_packets, self.total_bytes,
             self.total_decoded, self.total_rejected,
             int(self.total_packets * _STATS_INTERVAL_S / max(now - self._start_time, 1)),
         )
         if self.total_packets == 0:
-            log.warning(
+            log.debug(
                 "UDP 11111 一直没收到任何包。请检查: "
                 "①Windows 防火墙是否拦截 python 入站；②iPhone 的 Live Link Face "
                 "设置里是否填了本机局域网 IP 和端口 11111 并开始发送。"
