@@ -155,3 +155,4 @@ tests/                  帧 / 映射 / 协议 / 端到端测试
 - [Live Link Face](https://apps.apple.com/us/app/live-link-face/id1495370836)（Epic Games）——iPhone 面捕源
 - [VTube Studio](https://store.steampowered.com/app/1325860/)（DenchiSoft）——接收端
 - [LLV](https://github.com/imclab/LLV)、[pylivelinkface](https://github.com/nmfisher/blender_livelinkface) —— Live Link Face 帧格式参考
+- [DeepSeek](https://deepseek.com) —— LLM 辅助开发支持
