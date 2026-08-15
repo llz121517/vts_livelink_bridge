@@ -1,11 +1,10 @@
-"""live_link_parser 单元测试。
+"""livelink_frame 编解码单元测试。
 
 运行：
     .venv\\Scripts\\python -m pytest tests -q
-（无 pytest 时：.venv\\Scripts\\python tests\\test_parser.py）
+（无 pytest 时：.venv\\Scripts\\python tests\\test_frame.py）
 """
 
-import math
 import struct
 import sys
 from pathlib import Path
@@ -13,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from blendshape_order import BLEND_SHAPE_NAMES  # noqa: E402
-from live_link_parser import decode_frame, decode_frame_diag, pack_frame  # noqa: E402
+from livelink_frame import decode_frame, decode_frame_diag, pack_frame  # noqa: E402
 
 
 def _sample() -> dict:

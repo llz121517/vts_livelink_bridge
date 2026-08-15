@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import yaml  # noqa: E402
 
-from live_link_parser import LiveLinkFaceParser, pack_frame  # noqa: E402
+from livelink_frame import pack_frame  # noqa: E402
+from livelink_udp import LiveLinkFaceListener  # noqa: E402
 from mapper import Mapper  # noqa: E402
 from vts_client import VTSClient, build_payload  # noqa: E402
 
@@ -106,7 +107,7 @@ def main() -> int:
     cfg["blink_smoothing"]["enabled"] = False
 
     mock = MockVTSServer(cfg["vts"]["port"])
-    parser = LiveLinkFaceParser(udp_port=udp_port, bind_ip="127.0.0.1")
+    parser = LiveLinkFaceListener(udp_port=udp_port, bind_ip="127.0.0.1")
     parser.start()
     mapper = Mapper(cfg)
     client = VTSClient(cfg["vts"]["host"], cfg["vts"]["port"])

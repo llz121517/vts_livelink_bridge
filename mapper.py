@@ -1,32 +1,28 @@
 """ARKit blendshape → VTS FaceTrackingParam 映射。
 
-读取 config.yaml 中的映射规则，把一帧 blendshape 字典转成
-``{FaceTrackingParam 枚举整数: float}`` 字典，供 VTS 网络协议使用。
+职责：
+- ``PARAM_ID``：VTS 跟踪参数枚举整数表（p → 名称），与反编译
+  ``FaceTrackingParamInfo.cs`` 一致，只用面部相关子集。
+- ``BlinkSmoother``：眨眼平滑（30fps 捕不到完整眨眼时强制补全，逻辑类似官方 app）。
+- ``Mapper``：把一帧 ``{blendshape_name: float}`` 映射为 ``{p: float}``。
 
-每个参数由一条 ``expr`` 定义（安全表达式，只允许算术 + 白名单函数），
-支持在配置文件里调整符号/缩放/夹取/阈值，无需改代码。
-
-附带两个后处理（都可配置）：
-- 参数级 ``threshold``：噪声死区。低于阈值的输入归零并按增益补偿重映射，
-  避免厚嘴唇/口型松弛导致的"嘴一直张着"误判。
-- ``blink_smoothing``：强制完整眨眼。作用在原始 eyeBlink 上（0=睁 1=闭），
-  闭合度过阈值即触发一条平滑的闭-开曲线，即使 30fps 漏采了完整眨眼也会补全，
-  逻辑类似官方 app。因为作用在 raw 值上，不影响配置里已有的左右眼对调。
+映射规则全部由 config.yaml 的 ``params``/``head``/``blink_smoothing`` 段驱动，
+表达式用 ``expr.safe_eval`` 求值，改配置即可调参，无需改代码。
 """
 
 from __future__ import annotations
 
-import ast
 import logging
 import math
 import time
 from typing import Optional
 
+from expr import safe_eval
+
 log = logging.getLogger("mapper")
 
-# FaceTrackingParam 枚举整数（见反编译 FaceTrackingParamInfo.cs）
-# 只用面部相关子集。
-PARAM_ID = {
+# FaceTrackingParam 枚举整数（见反编译 FaceTrackingParamInfo.cs），仅面部子集。
+PARAM_ID: dict[str, int] = {
     "FacePositionX": 1,
     "FacePositionY": 2,
     "FacePositionZ": 3,
@@ -48,66 +44,14 @@ PARAM_ID = {
     "BrowLeftY": 19,
     "BrowRightY": 20,
     "MouthX": 27,
-    "VoiceU": 56,   # ParamU（嘴型 U = 撅嘴/亲嘴），ARKit mouthPucker/Funnel 驱动
 }
 
-_FUNCS = {
-    "max": max,
-    "min": min,
-    "abs": abs,
-    "sum": sum,
-    "avg": lambda *a: sum(a) / len(a),
-    "sqrt": math.sqrt,
-    "degrees": math.degrees,
-    "radians": math.radians,
-    "round": round,
-    "clamp01": lambda v: min(1.0, max(0.0, v)),
-    "clamp": lambda v, lo, hi: min(hi, max(lo, v)),
-}
-
-_BIN_OPS = {
-    ast.Add: lambda a, b: a + b,
-    ast.Sub: lambda a, b: a - b,
-    ast.Mult: lambda a, b: a * b,
-    ast.Div: lambda a, b: a / b,
-    ast.Pow: lambda a, b: a ** b,
-}
-
-
-def safe_eval(expr: str, env: dict) -> float:
-    """安全求值一个算术表达式。
-
-    只允许数字常量、算术运算、对 blendshape 名的查找，
-    以及白名单函数（max/min/clamp01/degrees...）。不允许属性访问/下标/字符串。
-    """
-    node = ast.parse(expr, mode="eval")
-    return _eval(node.body, env)
-
-
-def _eval(node, env: dict) -> float:
-    if isinstance(node, ast.Constant):
-        return float(node.value)
-    if isinstance(node, ast.Name):
-        # env 里缺 key（本帧未解析出该 blendshape）→ 视为 0，不报错
-        return env.get(node.id, 0.0)
-    if isinstance(node, ast.BinOp):
-        return _BIN_OPS[type(node.op)](_eval(node.left, env), _eval(node.right, env))
-    if isinstance(node, ast.UnaryOp):
-        if isinstance(node.op, ast.USub):
-            return -_eval(node.operand, env)
-        if isinstance(node.op, ast.UAdd):
-            return _eval(node.operand, env)
-        raise ValueError(f"不支持的运算符 {type(node.op).__name__}")
-    if isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Name) and node.func.id in _FUNCS:
-            args = [_eval(a, env) for a in node.args]
-            return _FUNCS[node.func.id](*args)
-        raise ValueError("表达式里只能用白名单函数")
-    raise ValueError(f"表达式里有不允许的节点: {type(node).__name__}")
+# 位置参数固定为 0（二进制流不含位移数据），但必须始终发送（VTS 内部会直接索引）。
+_POSITION_PIDS = (1, 2, 3)
 
 
 def _smoothstep(t: float) -> float:
-    """0→1 平滑步进（三次 Hermite），带夹取。"""
+    """0→1 三次 Hermite 平滑，带夹取。"""
     t = min(1.0, max(0.0, t))
     return t * t * (3 - 2 * t)
 
@@ -166,7 +110,7 @@ class Mapper:
         self.blink_cfg = cfg.get("blink_smoothing", {}) or {}
 
         # 预编译每个参数的表达式
-        self._param_specs = {}
+        self._param_specs: dict[str, tuple[str, tuple, float]] = {}
         for name, spec in self.param_cfg.items():
             if not isinstance(spec, dict) or not spec.get("enabled", True):
                 continue
@@ -184,9 +128,9 @@ class Mapper:
         log.info("启用 %d 个跟踪参数", len(self._param_specs))
 
         # 眨眼平滑：每只眼一个追踪器，作用在原始 eyeBlink 上
-        self._blink = None
+        self._blink: Optional[dict[str, BlinkSmoother]] = None
         if self.blink_cfg.get("enabled", False):
-            def _mk():
+            def _mk() -> BlinkSmoother:
                 return BlinkSmoother(
                     float(self.blink_cfg.get("close_time", 0.05)),
                     float(self.blink_cfg.get("open_time", 0.15)),
@@ -222,7 +166,7 @@ class Mapper:
 
         env = {k: v for k, v in bs.items()}
 
-        # 头部角度（弧度 → 度，符号/夹取由配置控制）
+        # 头部角度（弧度 → 度，符号/缩放/夹取由配置控制）
         for angle_name, pid in (("angle_x", 4), ("angle_y", 5), ("angle_z", 6)):
             spec = self.head_cfg.get(angle_name, {})
             src = spec.get("source", "")
@@ -233,10 +177,9 @@ class Mapper:
             v = min(float(clamp[1]), max(float(clamp[0]), v))
             out[pid] = v
 
-        # 位置固定为 0（二进制流无位移数据）
-        out[1] = 0.0
-        out[2] = 0.0
-        out[3] = 0.0
+        # 位置固定为 0
+        for pid in _POSITION_PIDS:
+            out[pid] = 0.0
 
         # blendshape 参数
         for name, (expr, clamp, threshold) in self._param_specs.items():
@@ -247,7 +190,7 @@ class Mapper:
                 v = 0.0
             if not (v == v):  # NaN
                 v = 0.0
-            # 噪声死区：低于 threshold 归零，并做增益补偿重映射，避免跳变
+            # 噪声死区：低于 threshold 归零，并按增益补偿重映射，避免跳变
             if threshold > 0:
                 v = min(1.0, max(0.0, (v - threshold) / (1.0 - threshold)))
             if clamp:
@@ -255,10 +198,3 @@ class Mapper:
             out[PARAM_ID[name]] = v
 
         return out
-
-
-def load_config(path: str) -> dict:
-    import yaml
-
-    with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}

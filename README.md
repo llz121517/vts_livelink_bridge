@@ -82,7 +82,7 @@ pip install -r requirements.txt
 想看官方 VTS iOS app 到底发了哪些参数值（比如撅嘴/鼓脸怎么映射），用中间人代理：
 
 1. 打开 VTS，跟踪服务器保持 25565
-2. `python capture.py`（代理监听 25566 → 转发到 25565）
+2. `python tools/capture.py`（代理监听 25566 → 转发到 25565）
 3. iPhone 官方 VTS app 连接目标改为 **本机 IP:25566**
 4. 对着手机做表情，终端实时打印 app 发的每个跟踪参数（`参数名: 值`）
 5. 可用 `--save 文件.txt` 同时存原始 JSON
@@ -105,7 +105,7 @@ pip install -r requirements.txt
   - **一直 0 个包** → 网络/防火墙问题：Windows 防火墙放行 `python.exe`（或 UDP 11111 入站）；
     确认 iPhone 上 Live Link Face 的 **目标 IP = 本机局域网 IP**、**端口 11111**、且开始发送了。
   - **有包但显示"拒绝"** → 帧格式问题：把日志里前 24 字节的 hex 和原因贴出来，按实际格式修正
-    `live_link_parser.py`。
+    `livelink_frame.py`。
   - **显示"解析OK"** → 解析正常，再查 VTS 侧（见下一条）。
 - **VTS 没反应 / 状态栏不显示客户端**：确认 VTS 的跟踪服务器已打开、端口一致；bridge 日志应出现
   `已连接 VTube Studio`。也可用 `netstat -ano | findstr 25565` 确认。
@@ -120,13 +120,17 @@ pip install -r requirements.txt
 ## 项目结构
 
 ```
-bridge.py               入口：线程编排、主循环
-live_link_parser.py     Live Link Face 二进制帧解析（防御性端序）
-blendshape_order.py     61 blendshape 名称顺序常量表（Apple/UE 顺序）
-mapper.py               ARKit → VTS 参数映射（安全表达式）
-vts_client.py           TCP 客户端：4 字节大端长度前缀 + JSON
+bridge.py               入口/编排：CLI、主循环、check/diag/debug 子命令
+config.py               配置加载 + 默认值兜底
+livelink_frame.py       Live Link Face 帧编解码（纯函数，防御性端序）
+livelink_udp.py         UDP 接收线程 + 最新帧槽 + 连接诊断
+blendshape_order.py     61 blendshape 名称顺序常量表（真实线格式顺序）
+expr.py                 安全表达式求值（config 里的 expr 用）
+mapper.py               ARKit → VTS 参数映射（PARAM_ID + BlinkSmoother + Mapper）
+vts_client.py           VTS 协议：大端长度前缀 + JSON + TCP 客户端
 config.yaml             配置
-tests/                  解析器单测 + 端到端集成测试
+tools/capture.py        黑盒抓包工具（对照官方 app 行为）
+tests/                  帧编解码 + 映射 + 端到端集成测试
 ```
 
 ## 协议要点（来自对 Assembly-CSharp.dll 的反编译）
