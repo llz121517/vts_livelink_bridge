@@ -32,9 +32,10 @@ params:
   # 张嘴：jawOpen。threshold 过滤厚嘴唇/口型松弛的底噪（闭嘴时 jawOpen 的小值）。
   MouthOpen:     {expr: "jawOpen", enabled: true, threshold: 0.15, clamp: [0, 1]}
 
-  # 嘴型（映射到模型 ParamMouthForm）：中性≈0.5，微笑升高，皱眉降低。
-  # 想更贴近官方 app 的基线(≈0.29)可自行调 0.5，但当前这套已被实际验证可用。
-  MouthSmile:    {expr: "clamp01(0.5 + (max(mouthSmileLeft, mouthSmileRight) - max(mouthFrownLeft, mouthFrownRight)) / 2)", enabled: true, clamp: [0, 1]}
+  # 嘴型（映射到模型 ParamMouthForm）：中性≈0.5，微笑升高，嘴角向下(皱眉)降低。
+  # frown 项做了放大：Live Link Face 的 mouthFrown 偏弱，放大后嘴角向下才明显。
+  #   数值可调：嘴角向下太夸张把 0.4 调大，不够明显把 0.4 调小。
+  MouthSmile:    {expr: "clamp01(0.5 + max(mouthSmileLeft, mouthSmileRight) * 0.5 - clamp01((max(mouthFrownLeft, mouthFrownRight) - 0.08) / 0.5))", enabled: true, clamp: [0, 1]}
 
   # 眉毛：中性≈0.5，上抬升高，皱眉降低。
   Brows:         {expr: "clamp01(0.5 + browInnerUp - (browDownLeft + browDownRight) / 2)", enabled: true}
@@ -42,8 +43,11 @@ params:
   TongueOut:     {expr: "tongueOut", enabled: true, clamp: [0, 1]}
 
   # 眨眼（按你的习惯左右对调：闭右眼→模型左眼闭）。
-  EyeOpenLeft:   {expr: "clamp01(1 - eyeBlinkRight)", enabled: true}
-  EyeOpenRight:  {expr: "clamp01(1 - eyeBlinkLeft)", enabled: true}
+  # eyeBlink 用"鼓脸同款放大"：(x-0.1)/0.3，解决 Live Link Face 原始值偏弱、
+  # 眯眼/眨眼时模型闭不够的问题。
+  #   数值可调：眼闭太猛(稍微眯就全闭)把 0.3 调大；闭不够把 0.3 调小。
+  EyeOpenLeft:   {expr: "clamp01(1 - clamp01((eyeBlinkRight - 0.1) / 0.5))", enabled: true}
+  EyeOpenRight:  {expr: "clamp01(1 - clamp01((eyeBlinkLeft - 0.1) / 0.5))", enabled: true}
 
   # 眼球方向（eyeLook* 差值，-1..1）。
   EyeLeftX:      {expr: "eyeLookInLeft - eyeLookOutLeft", enabled: true, clamp: [-1, 1]}
@@ -66,7 +70,7 @@ params:
   BrowLeftY:     {expr: "clamp01(browInnerUp - browDownLeft + 0.5)", enabled: false}
   BrowRightY:    {expr: "clamp01(browInnerUp - browDownRight + 0.5)", enabled: false}
 
-# ---- 眨眼平滑（30fps 捕不到完整眨眼时强制补全，逻辑类似官方 app）----
+# ---- 眨眼平滑（30fps 捕不到瞬间眨眼时强制补全，逻辑类似官方 app）----
 # 作用在原始 eyeBlink 上（0=睁 1=闭）：
 #   raw 闭合度 ≥ trigger → 触发一次完整眨眼（强制闭到 1）
 #   眼睛确实还闭着 → 保持全闭；raw 已睁开 → 按 open_time 平滑睁开

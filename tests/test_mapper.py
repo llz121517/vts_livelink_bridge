@@ -104,15 +104,27 @@ def _real_mapper():
 
 
 def test_mouth_smile():
-    """嘴型 MouthSmile：中性 0.5、微笑升高、皱眉降低；pucker 不再影响（无撅嘴功能）。"""
+    """嘴型 MouthSmile：中性 0.5、微笑升高、嘴角向下(皱眉)压低到 0；pucker 不影响。"""
     m = _real_mapper()
 
     assert abs(m.map({})[7] - 0.5) < 1e-9, "中性嘴 → MouthSmile=0.5"
     assert abs(m.map({"mouthSmileLeft": 1.0, "mouthSmileRight": 1.0})[7] - 1.0) < 1e-6, "大笑 → ≈1.0"
     out = m.map({"mouthFrownLeft": 0.6, "mouthFrownRight": 0.6})
-    assert out[7] < 0.5, "皱眉 → MouthSmile 低于中性"
+    assert out[7] == 0.0, "强皱眉 → MouthSmile=0（嘴角向下拉到最大）"
     # pucker/funnel 不影响嘴型（撅嘴功能已移除）
     assert abs(m.map({"mouthPucker": 1.0})[7] - 0.5) < 1e-9
+
+
+def test_eye_blink_amplified():
+    """eyeBlink 放大（鼓脸同款）：弱 raw 也能把眼闭到较大程度。"""
+    m = _real_mapper()
+
+    assert abs(m.map({})[11] - 1.0) < 1e-9, "睁眼 → EyeOpen=1"
+    # 闭右眼 raw=0.4（弱）→ 放大后 (0.4-0.1)/0.3=1.0 → 左眼全闭
+    assert m.map({"eyeBlinkRight": 0.4})[11] == 0.0, "弱闭合 raw 0.4 → 放大到全闭"
+    # 眯一半 raw=0.15 → (0.05)/0.3≈0.17 → EyeOpen≈0.83
+    out = m.map({"eyeBlinkRight": 0.15})
+    assert abs(out[11] - (1 - 0.05 / 0.3)) < 1e-6, "眯眼应比 raw 更闭"
 
 
 def test_cheek_puff_from_real_config():

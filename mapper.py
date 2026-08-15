@@ -57,11 +57,11 @@ def _smoothstep(t: float) -> float:
 
 
 class BlinkSmoother:
-    """强制完整眨眼平滑（作用在原始 eyeBlink：0=睁, 1=闭）。
+    """眨眼平滑（作用在原始 eyeBlink：0=睁, 1=闭）。
 
-    逻辑：
-    - raw 闭合度 ≥ trigger → 触发一次"完整眨眼"
-    - 闭眼期间若 raw 确实还闭着（≥ release）→ 保持全闭（长眨眼/眯眼）
+    阈值触发逻辑（简单可靠）：
+    - raw 闭合度 ≥ trigger → 触发一次"完整眨眼"，强制闭到 1
+    - 闭眼期间若 raw 确实还闭着（≥ release）→ 保持全闭（长眨眼）
     - raw 已睁开 → 按 open_time 平滑睁开；即使 30fps 漏采到完整眨眼也会补全
     """
 
