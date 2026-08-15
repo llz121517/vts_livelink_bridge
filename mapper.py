@@ -61,7 +61,7 @@ _ORIENT_CORRECTION = {
     "portrait":        (((1, 0), (0, 1)), 0.0, 1.0),
     "landscape_right": (((0, -1), (1, 0)), -math.pi / 2, 1.0),   # yaw=-pitch, pitch=yaw, 去 -π/2 基线
     "landscape_left":  (((0, 1), (-1, 0)), math.pi / 2, 1.0),    # yaw=+pitch, pitch=-yaw（与右横相反）
-    "upside_down":     (((-1, 0), (0, -1)), math.pi, -1.0),      # yaw/pitch 取反, roll 去 +π 基线 + 取反
+    "upside_down":     (((-1, 0), (0, -1)), math.pi, 1.0),       # yaw/pitch 取反, roll 去 +π 基线
 }
 
 
