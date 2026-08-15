@@ -47,6 +47,7 @@ pip install -r requirements.txt
 | `vts.host/port` | VTS 跟踪服务器（默认 127.0.0.1:25565） |
 | `fps` | 发送频率（30~60） |
 | `head.angle_x/y/z` | 头部角度：`source`（headYaw/Pitch/Roll）、`sign`（符号）、`clamp` |
+| `head.orientation` | 手机朝向：`portrait`/`landscape_right`/`landscape_left`/`upside_down`，横屏/倒置时自动把头部旋转轴转回竖屏系 |
 | `params.<名>` | 表情参数表达式：`expr`、`enabled`、`clamp`、`threshold` |
 | `blink_smoothing` | 眨眼平滑（强制完整眨眼）参数，见下 |
 

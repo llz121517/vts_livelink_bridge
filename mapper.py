@@ -49,6 +49,28 @@ PARAM_ID: dict[str, int] = {
 # 位置参数固定为 0（二进制流不含位移数据），但必须始终发送（VTS 内部会直接索引）。
 _POSITION_PIDS = (1, 2, 3)
 
+# 手机朝向 → 绕屏幕前向轴的旋转角（度）。
+# LLF 在横屏/倒置时仍能识脸，但头部旋转轴是竖屏系的，需反向转回。
+_ORIENT_ANGLE = {
+    "portrait": 0,
+    "landscape_right": -90,   # 朝右横屏（手机顶部朝右）
+    "landscape_left": 90,     # 朝左横屏（手机顶部朝左）
+    "upside_down": 180,       # 倒置
+}
+
+
+def _orient_head(yaw: float, pitch: float, roll: float, angle_deg: float) -> tuple[float, float, float]:
+    """把设备系头部旋转转回竖屏系（绕前向 Z 轴反向旋转）。
+
+    头部旋转幅度 <~30°，用旋转矢量近似足够精确：ω' = Rz(θ)·ω，ω=(pitch, yaw, roll)。
+    90°/180° 时等价于轴向置换 + 符号翻转。
+    """
+    a = math.radians(angle_deg)
+    c, s = math.cos(a), math.sin(a)
+    new_pitch = pitch * c - yaw * s
+    new_yaw = pitch * s + yaw * c
+    return new_yaw, new_pitch, roll
+
 
 class BlinkSmoother:
     """眨眼平滑（作用在原始 eyeBlink：0=睁, 1=闭）。
@@ -154,11 +176,21 @@ class Mapper:
             dt = now - self._last_time
         self._last_time = now
 
+        # 拷贝一帧，便于原地修改（眨眼平滑 / 朝向矫正）
+        bs = dict(bs)
+
         # 眨眼平滑先作用于原始 eyeBlink，再走 expr（含配置里的左右对调）
         if self._blink is not None:
-            bs = dict(bs)
             bs["eyeBlinkLeft"] = self._blink["left"].update(bs.get("eyeBlinkLeft", 0.0), dt)
             bs["eyeBlinkRight"] = self._blink["right"].update(bs.get("eyeBlinkRight", 0.0), dt)
+
+        # 设备朝向矫正：横屏/倒置时把头部旋转轴转回竖屏系
+        orientation = self.head_cfg.get("orientation", "portrait")
+        angle = _ORIENT_ANGLE.get(orientation, 0)
+        if angle:
+            y, p, r = _orient_head(
+                bs.get("headYaw", 0.0), bs.get("headPitch", 0.0), bs.get("headRoll", 0.0), angle)
+            bs["headYaw"], bs["headPitch"], bs["headRoll"] = y, p, r
 
         env = {k: v for k, v in bs.items()}
 

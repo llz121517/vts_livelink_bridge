@@ -151,6 +151,19 @@ def test_cheek_puff_from_real_config():
     assert abs(puff - rest) < 1e-9, "鼓脸不应抬嘴（官方 MouthOpen≈0）"
 
 
+def test_orientation_correction():
+    """朝向矫正：朝右横屏(-90°)时 yaw→pitch；倒置(180°)时 yaw/pitch 取反。"""
+    from mapper import _orient_head
+
+    y, p, r = _orient_head(0.2, 0.0, 0.0, -90)
+    assert abs(p - 0.2) < 1e-9, "朝右横屏：yaw 应转到 pitch"
+    assert abs(y) < 1e-9
+    y, p, r = _orient_head(0.1, 0.2, 0.3, 180)
+    assert abs(y + 0.1) < 1e-9 and abs(p + 0.2) < 1e-9 and abs(r - 0.3) < 1e-9
+    y, p, r = _orient_head(0.1, 0.2, 0.3, 0)  # portrait：不变
+    assert abs(y - 0.1) < 1e-9 and abs(p - 0.2) < 1e-9 and abs(r - 0.3) < 1e-9
+
+
 def test_mouthx_side_pull():
     """嘴往一边提：对齐官方符号 = 嘴往主体左边 → MouthX 负。"""
     m = _real_mapper()

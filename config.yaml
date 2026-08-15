@@ -18,7 +18,12 @@ fps: 30                  # 30~60；VTS 端按这个显示更新率
 # ---- 头部角度（弧度 → 度）----
 # ARKit headYaw/Pitch/Roll 是弧度。若模型转头方向反了，改对应 sign；
 # 若轴错位（抬头变歪头），交换 source。
+# orientation：手机朝向。LLF 在横屏/倒置时仍能识脸，但头部旋转轴还是竖屏系的，
+#   手机一转 90° 轴就乱了（转头变抬头、前后/左右对调）。选对应朝向即自动转回竖屏系。
+#   值：portrait | landscape_right(朝右横屏) | landscape_left(朝左横屏) | upside_down(倒置)
+#   若某个朝向的方向反了（比如转头反/抬头反），告诉我，我把该朝向的旋转角符号翻一下。
 head:
+  orientation: upside_down
   angle_x: {source: headYaw,   sign: -1, scale: 1, clamp: [-30, 30]}
   angle_y: {source: headPitch, sign: 1, scale: 1, clamp: [-30, 30]}
   angle_z: {source: headRoll,  sign: 1, scale: 1, clamp: [-30, 30]}
