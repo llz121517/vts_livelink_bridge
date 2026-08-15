@@ -163,7 +163,8 @@ def _log_dir(direction: str, payload: bytes, save_file, verbose: bool) -> None:
     mtype = msg.get("Type", "?")
     cmd = msg.get("Command", 0)
     t = msg.get("Time", 0)
-    ts = datetime.now().strftime("%H:%M:%S.") + f"{datetime.now().microsecond // 1000:03d}"
+    now = datetime.now()
+    ts = now.strftime("%H:%M:%S.") + f"{now.microsecond // 1000:03d}"
     txt, count, has_puff = _fmt_data(msg.get("Data"))
     line = (f"[{ts}] {direction} found={found} Type={mtype} Command={cmd} "
             f"ΔT={time.time()*1000 - t:.0f}ms | {txt}  [共{count}参数]")
@@ -205,7 +206,7 @@ def main() -> int:
 
     save_file = open(args.save, "a", encoding="utf-8") if args.save else None
     print(f"代理监听 :{args.listen_port} → VTS {args.vts_host}:{args.vts_port}")
-    print("在 iOS 官方 VTS app 里把连接目标改成 本机IP:{args.listen_port}，然后做表情。")
+    print(f"在 iOS 官方 VTS app 里把连接目标改成 本机IP:{args.listen_port}，然后做表情。")
     print("Ctrl+C 退出。\n")
 
     listen = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
